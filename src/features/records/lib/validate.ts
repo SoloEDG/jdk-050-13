@@ -10,6 +10,18 @@ function between(value: unknown, min: number, max: number): value is number {
 function short(value: unknown, max: number): value is string {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= max;
 }
+function binTriple(value: unknown, max: number): boolean {
+  return Array.isArray(value) && value.length === 3 && value.every(item => between(item, 0, max));
+}
+function spectrumValid(raw: unknown): boolean {
+  if (!object(raw) || !binTriple(raw.target, 100) ||
+      !Array.isArray(raw.windows) || raw.windows.length < 1 || raw.windows.length > 8) return false;
+  return raw.windows.every((w: unknown) => object(w) &&
+    between(w.start, 0, DURATION) && between(w.end, 0, DURATION) && w.end > w.start &&
+    binTriple(w.ratios, 100) &&
+    Array.isArray(w.caps) && w.caps.length === 3 &&
+    (w.caps as unknown[]).every(cap => cap === null || (Number.isInteger(cap) && between(cap, 0, 999))));
+}
 
 export function validateTrial(raw: unknown): raw is Trial {
   if (!object(raw) || raw.version !== 1 || !short(raw.id, 100) || !short(raw.title, 80) ||
@@ -19,6 +31,7 @@ export function validateTrial(raw: unknown): raw is Trial {
   if (!object(source) || !['mixed', 'alpha', 'electron', 'positron'].includes(String(source.mode)) ||
       !between(source.count, 1, 24) || !Number.isInteger(source.count) || !between(source.energy, .45, 2.1) ||
       !between(source.spread, 0, 75) || !between(source.seed, 0, 999999) || !Number.isInteger(source.seed)) return false;
+  if (source.spectrum !== undefined && !spectrumValid(source.spectrum)) return false;
   if (!object(field) || !['uniform', 'split', 'off'].includes(String(field.layout)) ||
       !between(field.strength, -1.5, 1.5) || !between(field.split, .2, .8)) return false;
   if (!object(detector) || !between(detector.threshold, .05, .94) || !between(detector.resolution, 4, 36) ||

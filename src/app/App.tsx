@@ -3,9 +3,9 @@ import { Atom, CircleDot, PanelLeft } from 'lucide-react';
 import type { Experiment, Mark, Trial } from '../shared/types';
 import { DURATION } from '../shared/geometry';
 import { experimentKey } from '../shared/configKey';
-import { emitParticles, initialSource, SourcePanel } from '../features/source';
+import { emitParticles, initialSource, planSource, compareDetection, SourcePanel, BiasPanel } from '../features/source';
 import { FieldPanel, initialField, simulate } from '../features/field';
-import { Chamber, DetectorPanel, initialDetector, observe, visibleHits } from '../features/imaging';
+import { Chamber, DetectorPanel, initialDetector, observeDetailed, visibleHits } from '../features/imaging';
 import { EventsPanel, filterEvents, initialFilter, nearestEvent, reconstruct } from '../features/events';
 import { importTrial, makeTrial, RecordsPanel, readTrials, writeTrials } from '../features/records';
 import { useClock } from './useClock';
@@ -23,10 +23,13 @@ export function App() {
   const [library, setLibrary] = useState(readTrials);
   const clock = useClock();
 
+  const plan = useMemo(() => planSource(experiment.source), [experiment.source]);
   const particles = useMemo(() => emitParticles(experiment.source), [experiment.source]);
   const trajectories = useMemo(() => simulate(particles, experiment.field), [particles, experiment.field]);
-  const plate = useMemo(() => observe(trajectories, experiment.detector, experiment.source.seed), [trajectories, experiment.detector, experiment.source.seed]);
-  const hits = useMemo(() => visibleHits(plate, clock.time, experiment.detector), [plate, clock.time, experiment.detector]);
+  const plate = useMemo(() => observeDetailed(trajectories, experiment.detector, experiment.source.seed), [trajectories, experiment.detector, experiment.source.seed]);
+  const hits = useMemo(() => visibleHits(plate.hits, clock.time, experiment.detector), [plate, clock.time, experiment.detector]);
+  const report = useMemo(() => experiment.source.spectrum ? compareDetection(plan, particles, trajectories, plate.samples) : null,
+    [experiment.source.spectrum, plan, particles, trajectories, plate]);
   const events = useMemo(() => reconstruct(hits, experiment.field), [hits, experiment.field]);
   const active = filterEvents(events, filter);
   const chosen = active.find(event => event.id === selected);
@@ -69,7 +72,7 @@ export function App() {
     <div className="workbench">
       <aside className="controls" aria-label="实验设置">
         <div className="column-heading"><PanelLeft size={14}/> 实验设置</div>
-        <SourcePanel value={experiment.source} change={value => changeExperiment('source', value)}/>
+        <SourcePanel value={experiment.source} plan={plan} change={value => changeExperiment('source', value)}/>
         <FieldPanel value={experiment.field} change={value => changeExperiment('field', value)}/>
         <DetectorPanel value={experiment.detector} change={value => changeExperiment('detector', value)}/>
       </aside>
@@ -78,6 +81,7 @@ export function App() {
         <Transport time={clock.time} running={clock.running} toggle={clock.toggle} reset={() => { clock.pause(); clock.seek(0); setSelected(''); }} seek={time => { clock.pause(); clock.seek(time); }} step={() => clock.seek(Math.min(DURATION, clock.time + 1 / 16))}/>
       </div>
       <aside className="analysis" aria-label="分析与记录">
+        {report && <BiasPanel report={report}/>}
         <EventsPanel events={active} total={events.length} chosen={chosen} filter={filter} paused={!clock.running} marks={currentMarks} change={setFilter} select={setSelected} mark={markEvent} removeMark={id => setMarks(current => current.filter(mark => mark.id !== id))}/>
         <RecordsPanel trials={library.trials} status={library.message} open={openTrial}
           save={title => updateLibrary(makeTrial(title || `实验 ${new Date().toLocaleTimeString('zh-CN')}`, experiment, clock.time, currentMarks, events.length), '实验已保存')}

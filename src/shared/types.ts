@@ -4,12 +4,20 @@ export type FieldLayout = 'uniform' | 'split' | 'off';
 export type Charge = 'negative' | 'positive' | 'unclear';
 
 export interface Point { x: number; y: number }
-export interface SourceConfig { mode: SourceMode; count: number; energy: number; spread: number; seed: number }
+export interface EnergyBin { label: string; momentum: number }
+export interface PhaseWindow {
+  start: number; end: number;
+  ratios: number[];
+  caps: (number | null)[];
+}
+export interface SpectrumConfig { windows: PhaseWindow[]; target: number[] }
+export interface SourceConfig { mode: SourceMode; count: number; energy: number; spread: number; seed: number; spectrum?: SpectrumConfig }
 export interface FieldConfig { layout: FieldLayout; strength: number; split: number }
 export interface DetectorConfig { threshold: number; resolution: number; exposure: number }
 export interface Experiment { source: SourceConfig; field: FieldConfig; detector: DetectorConfig }
 export interface Particle {
-  id: number; species: Species; position: Point; angle: number; momentum: number; emitted: number
+  id: number; species: Species; position: Point; angle: number; momentum: number; emitted: number;
+  batch?: number; bin?: number
 }
 export interface TrackPoint extends Point { time: number; signal: number }
 export interface Trajectory { particle: Particle; points: TrackPoint[] }
